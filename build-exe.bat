@@ -1,6 +1,7 @@
 @echo off
-rem Optional: .exe banate chaile (PyInstaller lagbe)
+title Build Dhaka Flix Drive.exe
 pip install pyinstaller
-pyinstaller --onefile --noconsole --icon logo.ico --name "DhakaFlixDrive" app.py
-echo dist\DhakaFlixDrive.exe toiri.
+pyinstaller --onefile --noconsole --icon logo.ico --add-data "logo.ico;." --name "DhakaFlixDrive" app.py
+echo.
+echo Done: dist\DhakaFlixDrive.exe
 pause

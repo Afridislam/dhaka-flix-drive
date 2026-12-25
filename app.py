@@ -1,15 +1,14 @@
 """Dhaka Flix Drive - Made by Afrid Islam Rabbi
-Mount your ISP local media server as a Windows drive letter.
-Requirements: Python 3.10+ (stdlib only), WinFsp + rclone (one-click setup inside).
+One simple app: checks requirements, installs them, then ON/OFF your drive.
+GitHub: https://github.com/Afridislam/dhaka-flix-drive
 """
 import os, shutil, subprocess, sys, threading, tkinter as tk
-from tkinter import ttk, messagebox
 
 APP = "Dhaka Flix Drive"
-AUTHOR = "Made by Afrid Islam Rabbi"
-GITHUB = "https://github.com/Afridislam"
-DEFAULT_URL = "http://172.16.50.14/DHAKA-FLIX-14/"
+SERVER_URL = "http://172.16.50.14/DHAKA-FLIX-14/"   # fixed, not editable
+DRIVE = "Z:"
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+BG, FG, ACCENT, MUTED = "#0a192f", "#ffffff", "#33ff88", "#9fb3c8"
 
 def find_rclone():
     p = shutil.which("rclone")
@@ -17,14 +16,23 @@ def find_rclone():
     cand = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\rclone.exe")
     return cand if os.path.exists(cand) else None
 
-def winget_install(pkg):
-    return subprocess.run(["winget","install","--id",pkg,"-e",
-        "--accept-source-agreements","--accept-package-agreements"],
-        creationflags=CREATE_NO_WINDOW).returncode
+def winfsp_ok():
+    return os.path.exists(os.path.expandvars(r"%ProgramFiles(x86)%\WinFsp\bin\winfsp-x64.dll")) or \
+           os.path.exists(os.path.expandvars(r"%ProgramFiles%\WinFsp\bin\winfsp-x64.dll"))
 
-def startup_set(enabled, cmd):
+def requirements_ok():
+    return bool(find_rclone()) and winfsp_ok()
+
+def winget_install(pkg):
+    subprocess.run(["winget","install","--id",pkg,"-e",
+        "--accept-source-agreements","--accept-package-agreements"],
+        creationflags=CREATE_NO_WINDOW)
+
+def startup_set(enabled):
     if sys.platform != "win32": return
     import winreg
+    cmd = f'"{sys.executable}" --background' if getattr(sys, "frozen", False) \
+          else f'"{sys.executable}" "{os.path.abspath(__file__)}" --background'
     key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
         r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE)
     if enabled: winreg.SetValueEx(key, APP, 0, winreg.REG_SZ, cmd)
@@ -42,67 +50,100 @@ def startup_get():
         winreg.QueryValueEx(key, APP); winreg.CloseKey(key); return True
     except OSError: return False
 
-class DriveApp(tk.Tk):
+class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(APP); self.geometry("460x430"); self.resizable(False, False)
-        self.configure(bg="#0a192f"); self.proc = None
-        try: self.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.ico"))
+        self.title(APP); self.geometry("420x460"); self.resizable(False, False)
+        self.configure(bg=BG); self.proc = None
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        try: self.iconbitmap(os.path.join(base, "logo.ico"))
         except Exception: pass
         tk.Label(self, text="🎬 Dhaka Flix Drive", font=("Segoe UI",20,"bold"),
-                 fg="#33ff88", bg="#0a192f").pack(pady=(18,2))
-        tk.Label(self, text="ISP local server → Windows drive", fg="#9fb3c8", bg="#0a192f").pack()
-        tk.Label(self, text="Server URL:", fg="#ffffff", bg="#0a192f").pack(anchor="w", padx=30, pady=(16,2))
-        self.url = tk.Entry(self, width=52); self.url.insert(0, DEFAULT_URL); self.url.pack(padx=30)
-        row = tk.Frame(self, bg="#0a192f"); row.pack(pady=12)
-        tk.Label(row, text="Drive letter:", fg="#ffffff", bg="#0a192f").pack(side="left")
-        self.letter = ttk.Combobox(row, values=[c+":" for c in "ZYXWVUTSRQPONMLK"], width=5, state="readonly")
-        self.letter.set("Z:"); self.letter.pack(side="left", padx=8)
-        self.startup = tk.BooleanVar(value=startup_get())
-        tk.Checkbutton(self, text="Auto-start with Windows (background)", variable=self.startup,
-                       fg="#ffffff", bg="#0a192f", selectcolor="#123", activebackground="#0a192f",
-                       command=self.toggle_startup).pack()
-        self.status = tk.Label(self, text="Status: stopped", fg="#ffd166", bg="#0a192f", font=("Segoe UI",11,"bold"))
-        self.status.pack(pady=10)
-        btns = tk.Frame(self, bg="#0a192f"); btns.pack()
-        for text, cmd in [("⚙ One-Click Setup", self.setup), ("▶ Mount Drive", self.mount),
-                          ("⏹ Unmount", self.unmount), ("📁 Open Drive", self.open_drive)]:
-            tk.Button(btns, text=text, width=20, command=cmd, bg="#123a5f", fg="#ffffff",
-                      activebackground="#1b4f82", relief="flat", pady=6).pack(pady=4)
-        tk.Label(self, text=AUTHOR, fg="#33ff88", bg="#0a192f", font=("Segoe UI",10,"bold")).pack(pady=(14,0))
-        link = tk.Label(self, text=GITHUB, fg="#6cb2f5", bg="#0a192f", cursor="hand2")
-        link.pack(); link.bind("<Button-1>", lambda e: __import__("webbrowser").open(GITHUB))
-        if "--background" in sys.argv:
-            self.after(500, lambda: (self.mount(), self.iconify()))
+                 fg=ACCENT, bg=BG).pack(pady=(22,2))
+        tk.Label(self, text="Your ISP movie server, as a PC drive", fg=MUTED, bg=BG).pack()
+        self.body = tk.Frame(self, bg=BG); self.body.pack(fill="both", expand=True, padx=36, pady=18)
+        tk.Label(self, text="Made by Afrid Islam Rabbi", fg=ACCENT, bg=BG,
+                 font=("Segoe UI",10,"bold")).pack(pady=(0,14))
+        if "--background" in sys.argv and requirements_ok():
+            self.show_main(); self.turn_on(); self.iconify()
+        elif requirements_ok():
+            self.show_main()
+        else:
+            self.show_setup()
 
-    def log(self, msg): self.status.config(text="Status: " + msg)
-    def toggle_startup(self):
-        exe = sys.executable
-        script = os.path.abspath(__file__)
-        cmd = f'"{exe}" "{script}" --background' if script.endswith(".py") else f'"{exe}" --background'
-        startup_set(self.startup.get(), cmd)
-        self.log("auto-start " + ("on" if self.startup.get() else "off"))
-    def setup(self):
+    def clear(self):
+        for w in self.body.winfo_children(): w.destroy()
+
+    def big_button(self, text, cmd):
+        b = tk.Button(self.body, text=text, command=cmd, bg="#123a5f", fg=FG,
+                      activebackground="#1b4f82", relief="flat",
+                      font=("Segoe UI",13,"bold"), pady=12)
+        b.pack(fill="x", pady=8); return b
+
+    # Step 1: requirements
+    def show_setup(self):
+        self.clear()
+        tk.Label(self.body, text="Step 1 of 2 — Requirements", fg=FG, bg=BG,
+                 font=("Segoe UI",13,"bold")).pack(pady=(6,10))
+        tk.Label(self.body, text="This app needs two free tools:\nWinFsp and rclone.\n\nClick below and everything\ninstalls automatically.",
+                 fg=MUTED, bg=BG, justify="center").pack()
+        self.setup_btn = self.big_button("⬇  Download && Install", self.install)
+        self.setup_status = tk.Label(self.body, text="", fg="#ffd166", bg=BG)
+        self.setup_status.pack(pady=6)
+
+    def install(self):
+        self.setup_btn.config(state="disabled")
         def work():
-            self.log("Installing WinFsp..."); winget_install("WinFsp.WinFsp")
-            self.log("Installing rclone..."); winget_install("Rclone.Rclone")
-            self.log("setup done - now click Mount Drive")
+            self.setup_status.config(text="Installing WinFsp… (allow permission if asked)")
+            winget_install("WinFsp.WinFsp")
+            self.setup_status.config(text="Installing rclone…")
+            winget_install("Rclone.Rclone")
+            if requirements_ok():
+                self.setup_status.config(text="All requirements installed ✅")
+                self.big_button("▶  Run", self.show_main)
+            else:
+                self.setup_status.config(text="Install did not finish. Restart the app and try again.")
+                self.setup_btn.config(state="normal")
         threading.Thread(target=work, daemon=True).start()
-    def mount(self):
-        if self.proc and self.proc.poll() is None: self.log("already mounted"); return
+
+    # Step 2: main ON/OFF
+    def show_main(self):
+        self.clear()
+        tk.Label(self.body, text="Dhaka Flix Server", fg=FG, bg=BG,
+                 font=("Segoe UI",13,"bold")).pack(pady=(6,4))
+        self.state = tk.Label(self.body, text="● OFF", fg="#ff6b6b", bg=BG,
+                              font=("Segoe UI",26,"bold"))
+        self.state.pack(pady=8)
+        self.toggle = self.big_button("Turn ON", self.toggle_drive)
+        self.info = tk.Label(self.body, text="Turn ON and the Z: drive\nappears in This PC.",
+                             fg=MUTED, bg=BG, justify="center")
+        self.info.pack(pady=6)
+        self.bg = tk.BooleanVar(value=startup_get())
+        tk.Checkbutton(self.body, text="Run in background at PC startup",
+                       variable=self.bg, fg=FG, bg=BG, selectcolor="#123",
+                       activebackground=BG, command=lambda: startup_set(self.bg.get())).pack(pady=10)
+        self.big_button("📁  Open Drive", lambda: os.startfile(DRIVE + "\\"))
+
+    def toggle_drive(self):
+        if self.proc and self.proc.poll() is None: self.turn_off()
+        else: self.turn_on()
+
+    def turn_on(self):
         rclone = find_rclone()
-        if not rclone:
-            messagebox.showwarning(APP, "rclone not found. Run One-Click Setup first."); return
-        self.proc = subprocess.Popen([rclone,"mount",":http:",self.letter.get(),
-            "--http-url",self.url.get().strip(),"--volname","Dhaka Flix",
+        if not rclone: return
+        self.proc = subprocess.Popen([rclone,"mount",":http:",DRIVE,
+            "--http-url",SERVER_URL,"--volname","Dhaka Flix",
             "--vfs-cache-mode","full","--dir-cache-time","72h","--read-only"],
             creationflags=CREATE_NO_WINDOW)
-        self.log(f"{self.letter.get()} drive mounting... check This PC")
-    def unmount(self):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate(); self.proc = None; self.log("drive unmounted")
-        else: self.log("not mounted")
-    def open_drive(self): os.startfile(self.letter.get() + "\\")
+        self.state.config(text="● ON", fg=ACCENT)
+        self.toggle.config(text="Turn OFF")
+        self.info.config(text="Z: drive is live in This PC.\nDouble-click a movie to play it.")
+
+    def turn_off(self):
+        if self.proc: self.proc.terminate(); self.proc = None
+        self.state.config(text="● OFF", fg="#ff6b6b")
+        self.toggle.config(text="Turn ON")
+        self.info.config(text="Drive removed.")
 
 if __name__ == "__main__":
-    DriveApp().mainloop()
+    App().mainloop()
