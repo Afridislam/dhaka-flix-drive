@@ -7,6 +7,11 @@ A simple Windows app that mounts the Dhaka Flix local media server
 double-click a movie, it streams from the local server — nothing
 downloads to your PC.
 
+## Get the ready-made EXE (no building)
+Download this repo as ZIP (green **Code** button), extract, run
+**get-exe.bat** once — **DhakaFlixDrive.exe** appears next to it.
+No Python needed.
+
 ## How it works
 1. Open **DhakaFlixDrive.exe**
 2. First time only: click **Download & Install** — the app installs
