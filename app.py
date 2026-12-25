@@ -59,10 +59,10 @@ class DriveApp(tk.Tk):
         self.letter = ttk.Combobox(row, values=[c+":" for c in "ZYXWVUTSRQPONMLK"], width=5, state="readonly")
         self.letter.set("Z:"); self.letter.pack(side="left", padx=8)
         self.startup = tk.BooleanVar(value=startup_get())
-        tk.Checkbutton(self, text="PC চালু হলেই auto-start (background)", variable=self.startup,
+        tk.Checkbutton(self, text="Auto-start with Windows (background)", variable=self.startup,
                        fg="#ffffff", bg="#0a192f", selectcolor="#123", activebackground="#0a192f",
                        command=self.toggle_startup).pack()
-        self.status = tk.Label(self, text="Status: বন্ধ", fg="#ffd166", bg="#0a192f", font=("Segoe UI",11,"bold"))
+        self.status = tk.Label(self, text="Status: stopped", fg="#ffd166", bg="#0a192f", font=("Segoe UI",11,"bold"))
         self.status.pack(pady=10)
         btns = tk.Frame(self, bg="#0a192f"); btns.pack()
         for text, cmd in [("⚙ One-Click Setup", self.setup), ("▶ Mount Drive", self.mount),
@@ -81,27 +81,27 @@ class DriveApp(tk.Tk):
         script = os.path.abspath(__file__)
         cmd = f'"{exe}" "{script}" --background' if script.endswith(".py") else f'"{exe}" --background'
         startup_set(self.startup.get(), cmd)
-        self.log("auto-start " + ("চালু" if self.startup.get() else "বন্ধ"))
+        self.log("auto-start " + ("on" if self.startup.get() else "off"))
     def setup(self):
         def work():
-            self.log("WinFsp install হচ্ছে…"); winget_install("WinFsp.WinFsp")
-            self.log("rclone install হচ্ছে…"); winget_install("Rclone.Rclone")
-            self.log("setup শেষ ✅ এখন Mount করো")
+            self.log("Installing WinFsp..."); winget_install("WinFsp.WinFsp")
+            self.log("Installing rclone..."); winget_install("Rclone.Rclone")
+            self.log("setup done - now click Mount Drive")
         threading.Thread(target=work, daemon=True).start()
     def mount(self):
-        if self.proc and self.proc.poll() is None: self.log("আগেই mount করা আছে"); return
+        if self.proc and self.proc.poll() is None: self.log("already mounted"); return
         rclone = find_rclone()
         if not rclone:
-            messagebox.showwarning(APP, "rclone পাওয়া যায়নি। আগে One-Click Setup চালাও।"); return
+            messagebox.showwarning(APP, "rclone not found. Run One-Click Setup first."); return
         self.proc = subprocess.Popen([rclone,"mount",":http:",self.letter.get(),
             "--http-url",self.url.get().strip(),"--volname","Dhaka Flix",
             "--vfs-cache-mode","full","--dir-cache-time","72h","--read-only"],
             creationflags=CREATE_NO_WINDOW)
-        self.log(f"{self.letter.get()} drive mount হচ্ছে… This PC দেখো")
+        self.log(f"{self.letter.get()} drive mounting... check This PC")
     def unmount(self):
         if self.proc and self.proc.poll() is None:
-            self.proc.terminate(); self.proc = None; self.log("drive বন্ধ")
-        else: self.log("mount করা নেই")
+            self.proc.terminate(); self.proc = None; self.log("drive unmounted")
+        else: self.log("not mounted")
     def open_drive(self): os.startfile(self.letter.get() + "\\")
 
 if __name__ == "__main__":
