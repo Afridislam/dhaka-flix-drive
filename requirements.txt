@@ -1,2 +1,0 @@
-# No pip packages needed - Python standard library only.
-# System requirements (installed by One-Click Setup): WinFsp, rclone (via winget)
